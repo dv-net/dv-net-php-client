@@ -11,6 +11,8 @@ use DvNet\DvNetClient\Dto\MerchantClient\Response\CurrencyRateResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\ExternalAddressesResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\ProcessingWalletsBalancesResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\ProcessingWithdrawalResponse;
+use DvNet\DvNetClient\Dto\MerchantClient\Response\RefundEstimateResponse;
+use DvNet\DvNetClient\Dto\MerchantClient\Response\RefundResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\TotalExchangeBalanceResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\WithdrawalResponse;
 use DvNet\DvNetClient\Exceptions\DvNetException;
@@ -42,6 +44,8 @@ use Throwable;
  * @psalm-import-type Withdrawal from MerchantMapper
  * @psalm-import-type Account from MerchantMapper
  * @psalm-import-type UnconfirmedTransaction from MerchantMapper
+ * @psalm-import-type RefundEstimate from MerchantMapper
+ * @psalm-import-type Refund from MerchantMapper
  */
 class MerchantClient
 {
@@ -271,6 +275,111 @@ class MerchantClient
 
         /** @var UnconfirmedTransaction[] $data */
         return array_map(callback: [$this->merchantMapper, 'makeUnconfirmedTransfer'], array: $data);
+    }
+
+    /**
+     * @throws DvNetException
+     *
+     * @api
+     */
+    public function estimateRefund(
+        string $blockedTransactionId,
+        string $destinationAddress,
+        ?string $xApiKey = null,
+        ?string $host = null,
+    ): RefundEstimateResponse {
+        [$host, $xApiKey] = $this->getActualRequestParams(xApiKey: $xApiKey, host: $host);
+        $id = rawurlencode($blockedTransactionId);
+        $data = $this->sendRequest(
+            method: 'POST',
+            uri: $host . "/api/v1/external/blocked-transactions/{$id}/refund/estimate",
+            data: ['destination_address' => $destinationAddress],
+            headers: [
+                'Content-Type' => 'application/json',
+                'x-api-key' => $xApiKey,
+            ],
+        );
+
+        /** @var RefundEstimate $data */
+        return $this->merchantMapper->makeRefundEstimate($data);
+    }
+
+    /**
+     * @throws DvNetException
+     *
+     * @api
+     */
+    public function sendRefundCode(
+        string $blockedTransactionId,
+        string $destinationAddress,
+        ?string $xApiKey = null,
+        ?string $host = null,
+    ): void {
+        [$host, $xApiKey] = $this->getActualRequestParams(xApiKey: $xApiKey, host: $host);
+        $id = rawurlencode($blockedTransactionId);
+        $this->sendRequest(
+            method: 'POST',
+            uri: $host . "/api/v1/external/blocked-transactions/{$id}/refund/send-code",
+            data: ['destination_address' => $destinationAddress],
+            headers: [
+                'Content-Type' => 'application/json',
+                'x-api-key' => $xApiKey,
+            ],
+        );
+    }
+
+    /**
+     * @throws DvNetException
+     *
+     * @api
+     */
+    public function createRefund(
+        string $blockedTransactionId,
+        string $destinationAddress,
+        ?string $code = null,
+        ?string $xApiKey = null,
+        ?string $host = null,
+    ): RefundResponse {
+        [$host, $xApiKey] = $this->getActualRequestParams(xApiKey: $xApiKey, host: $host);
+        $id = rawurlencode($blockedTransactionId);
+        $body = ['destination_address' => $destinationAddress];
+        if ($code !== null) {
+            $body['code'] = $code;
+        }
+
+        $data = $this->sendRequest(
+            method: 'POST',
+            uri: $host . "/api/v1/external/blocked-transactions/{$id}/refund",
+            data: $body,
+            headers: [
+                'Content-Type' => 'application/json',
+                'x-api-key' => $xApiKey,
+            ],
+        );
+
+        /** @var Refund $data */
+        return $this->merchantMapper->makeRefund($data);
+    }
+
+    /**
+     * @throws DvNetException
+     *
+     * @api
+     */
+    public function getRefund(
+        string $refundId,
+        ?string $xApiKey = null,
+        ?string $host = null,
+    ): RefundResponse {
+        [$host, $xApiKey] = $this->getActualRequestParams(xApiKey: $xApiKey, host: $host);
+        $data = $this->sendRequest(
+            method: 'GET',
+            uri: $host . '/api/v1/external/refunds/' . rawurlencode($refundId),
+            headers: ['x-api-key' => $xApiKey],
+        );
+
+        /** @var Refund $data */
+        return $this->merchantMapper->makeRefund($data);
     }
 
     /**

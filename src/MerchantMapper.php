@@ -7,6 +7,7 @@ namespace DvNet\DvNetClient;
 use DateTimeImmutable;
 use DvNet\DvNetClient\Dto\MerchantClient\Dto\AccountDto;
 use DvNet\DvNetClient\Dto\MerchantClient\Dto\AddressDto;
+use DvNet\DvNetClient\Dto\MerchantClient\Dto\AmlBlockReasonDto;
 use DvNet\DvNetClient\Dto\MerchantClient\Dto\AssetDto;
 use DvNet\DvNetClient\Dto\MerchantClient\Dto\BalanceDto;
 use DvNet\DvNetClient\Dto\MerchantClient\Dto\BlockchainAdditionalDataDto;
@@ -23,6 +24,8 @@ use DvNet\DvNetClient\Dto\MerchantClient\Response\CurrencyRateResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\ExternalAddressesResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\ProcessingWalletsBalancesResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\ProcessingWithdrawalResponse;
+use DvNet\DvNetClient\Dto\MerchantClient\Response\RefundEstimateResponse;
+use DvNet\DvNetClient\Dto\MerchantClient\Response\RefundResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\TotalExchangeBalanceResponse;
 use DvNet\DvNetClient\Dto\MerchantClient\Response\WithdrawalResponse;
 use DvNet\DvNetClient\Exceptions\DvNetInvalidResponseDataException;
@@ -145,6 +148,53 @@ use Throwable;
  *      kind: string,
  *      stage: string,
  *      status: string,
+ *  }
+ * @psalm-type RefundDecimal = string|int|float
+ * @psalm-type RefundEstimate = array{
+ *      blocked_transaction_id: string,
+ *      destination_address: string,
+ *      from_address: string,
+ *      amount: RefundDecimal,
+ *      currency_id: string,
+ *      estimated_fee: RefundDecimal|null,
+ *      fee_currency_id: string,
+ *      fee_from_amount: bool,
+ *      amount_to_receive: RefundDecimal|null,
+ *      fee_covered: bool,
+ *      fee_balance: RefundDecimal|null,
+ *      fee_shortage: RefundDecimal|null,
+ *      activation_required: bool,
+ *      requires_review: bool,
+ *      code_required: bool,
+ *  }
+ * @psalm-type AmlBlockReason = array{risk_type: string, threshold: RefundDecimal, value: RefundDecimal}
+ * @psalm-type Refund = array{
+ *      id: string,
+ *      blocked_transaction_id: string,
+ *      wallet_id: string,
+ *      store_id: string,
+ *      transfer_id: string|null,
+ *      destination_address: string,
+ *      status: string,
+ *      email: string|null,
+ *      auth_method: string,
+ *      reviewed_at: string|null,
+ *      created_at: string,
+ *      updated_at: string|null,
+ *      transaction_id: string,
+ *      tx_hash: string,
+ *      amount: RefundDecimal,
+ *      amount_usd: RefundDecimal|null,
+ *      currency_id: string,
+ *      currency_code: string,
+ *      blockchain: string,
+ *      from_address: string,
+ *      to_address: string,
+ *      risk_level: string,
+ *      score: RefundDecimal,
+ *      block_reasons: AmlBlockReason[]|null,
+ *      execute_after?: string,
+ *      last_error?: string,
  *  }
  *
  * @phpstan-type UnconfirmedTransaction = array{
@@ -554,5 +604,93 @@ class MerchantMapper
         } catch (Throwable $exception) {
             throw new DvNetInvalidResponseDataException(message: 'Invalid data', previous: $exception);
         }
+    }
+
+    /**
+     * @param RefundEstimate $data
+     *
+     * @throws DvNetInvalidResponseDataException
+     */
+    public function makeRefundEstimate(array $data): RefundEstimateResponse
+    {
+        try {
+            return new RefundEstimateResponse(
+                blockedTransactionId: $data['blocked_transaction_id'],
+                destinationAddress: $data['destination_address'],
+                fromAddress: $data['from_address'],
+                amount: $this->mapRefundDecimal($data['amount']),
+                currencyId: $data['currency_id'],
+                estimatedFee: isset($data['estimated_fee']) ? $this->mapRefundDecimal($data['estimated_fee']) : null,
+                feeCurrencyId: $data['fee_currency_id'],
+                feeFromAmount: $data['fee_from_amount'],
+                amountToReceive: isset($data['amount_to_receive']) ? $this->mapRefundDecimal($data['amount_to_receive']) : null,
+                feeCovered: $data['fee_covered'],
+                feeBalance: isset($data['fee_balance']) ? $this->mapRefundDecimal($data['fee_balance']) : null,
+                feeShortage: isset($data['fee_shortage']) ? $this->mapRefundDecimal($data['fee_shortage']) : null,
+                activationRequired: $data['activation_required'],
+                requiresReview: $data['requires_review'],
+                codeRequired: $data['code_required'],
+            );
+        } catch (Throwable $exception) {
+            throw new DvNetInvalidResponseDataException(message: 'Invalid data', previous: $exception);
+        }
+    }
+
+    /**
+     * @param Refund $data
+     *
+     * @throws DvNetInvalidResponseDataException
+     */
+    public function makeRefund(array $data): RefundResponse
+    {
+        try {
+            return new RefundResponse(
+                id: $data['id'],
+                blockedTransactionId: $data['blocked_transaction_id'],
+                walletId: $data['wallet_id'],
+                storeId: $data['store_id'],
+                transferId: $data['transfer_id'],
+                destinationAddress: $data['destination_address'],
+                status: $data['status'],
+                email: $data['email'],
+                authMethod: $data['auth_method'],
+                reviewedAt: isset($data['reviewed_at']) ? new DateTimeImmutable($data['reviewed_at']) : null,
+                createdAt: new DateTimeImmutable($data['created_at']),
+                updatedAt: isset($data['updated_at']) ? new DateTimeImmutable($data['updated_at']) : null,
+                transactionId: $data['transaction_id'],
+                txHash: $data['tx_hash'],
+                amount: $this->mapRefundDecimal($data['amount']),
+                amountUsd: isset($data['amount_usd']) ? $this->mapRefundDecimal($data['amount_usd']) : null,
+                currencyId: $data['currency_id'],
+                currencyCode: $data['currency_code'],
+                blockchain: $data['blockchain'],
+                fromAddress: $data['from_address'],
+                toAddress: $data['to_address'],
+                riskLevel: $data['risk_level'],
+                score: $this->mapRefundDecimal($data['score']),
+                blockReasons: array_map($this->makeAmlBlockReason(...), $data['block_reasons'] ?? []),
+                executeAfter: isset($data['execute_after']) ? new DateTimeImmutable($data['execute_after']) : null,
+                lastError: $data['last_error'] ?? null,
+            );
+        } catch (Throwable $exception) {
+            throw new DvNetInvalidResponseDataException(message: 'Invalid data', previous: $exception);
+        }
+    }
+
+    /**
+     * @param AmlBlockReason $data
+     */
+    private function makeAmlBlockReason(array $data): AmlBlockReasonDto
+    {
+        return new AmlBlockReasonDto(
+            riskType: $data['risk_type'],
+            threshold: $this->mapRefundDecimal($data['threshold']),
+            value: $this->mapRefundDecimal($data['value']),
+        );
+    }
+
+    private function mapRefundDecimal(string|int|float $value): string
+    {
+        return (string) $value;
     }
 }
