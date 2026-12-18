@@ -128,6 +128,26 @@ $withdrawal = $client->initializeTransfer(
 // Returns WithdrawalResponse object with transfer details
 ```
 
+### Refunds for Blocked Transactions
+
+Estimate the network fee and the amount to receive before creating a refund:
+
+```php
+$estimate = $client->estimateRefund($blockedTransactionId, $destinationAddress);
+```
+
+If `$estimate->codeRequired` is `true`, send a confirmation code to the wallet email and pass the code received by the payer to `createRefund`. For a refund to the original sender, skip `sendRefundCode` and omit `code`.
+
+```php
+$client->sendRefundCode($blockedTransactionId, $destinationAddress);
+
+// After the payer provides the code from the email:
+$refund = $client->createRefund($blockedTransactionId, $destinationAddress, code: $confirmationCode);
+$currentRefund = $client->getRefund($refund->id);
+```
+
+`getRefund` takes the refund request ID returned by `createRefund`, not the blocked transaction ID.
+
 ### Webhook Processing
 Process incoming webhooks:
 
