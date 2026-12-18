@@ -136,6 +136,8 @@ Estimate the network fee and the amount to receive before creating a refund:
 $estimate = $client->estimateRefund($blockedTransactionId, $destinationAddress);
 ```
 
+If `$estimate->feeCovered` is `false`, top up `$estimate->fromAddress` with `$estimate->feeShortage` of `$estimate->feeCurrencyId` before going further. When `$estimate->activationRequired` is `true`, the deposit address also has to be activated. Until the fee is covered, `sendRefundCode` and `createRefund` are rejected.
+
 If `$estimate->codeRequired` is `true`, send a confirmation code to the wallet email and pass the code received by the payer to `createRefund`. For a refund to the original sender, skip `sendRefundCode` and omit `code`.
 
 ```php
@@ -146,7 +148,7 @@ $refund = $client->createRefund($blockedTransactionId, $destinationAddress, code
 $currentRefund = $client->getRefund($refund->id);
 ```
 
-`getRefund` takes the refund request ID returned by `createRefund`, not the blocked transaction ID.
+`getRefund` takes the refund request ID returned by `createRefund`, not the blocked transaction ID. A refund to the sender is `scheduled` and sent after the cooldown. A refund to another address is `pending_review` until the store owner approves it. Later statuses are `processing`, `completed`, `failed`, `rejected` and `canceled`.
 
 ### Webhook Processing
 Process incoming webhooks:
